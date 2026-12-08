@@ -20,6 +20,9 @@ jobs:
     name: Build and test
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      ADT_CI_BUILD_DIR: ${{ github.workspace }}/build/ci
+      ADT_CI_TEST_DIR: ${{ github.workspace }}/build/ci/test-results/test
 
     steps:
       - name: Checkout repository
@@ -42,12 +45,17 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Build with Gradle
-        run: ./gradlew --no-daemon --console=plain test build
+        run: |
+          ./gradlew --no-daemon --console=plain \
+            -PadtBuildDir="$ADT_CI_BUILD_DIR" \
+            -PadtTestResultsDir="$ADT_CI_TEST_DIR" \
+            -PadtRunRoot="${{ github.workspace }}/build/ci/run" \
+            test build
 
       - name: Verify mod jar metadata
         run: |
           set -euo pipefail
-          JAR=$(find build/adtmanagement-build/libs -maxdepth 1 -name 'adtmanagement-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)
+          JAR=$(find "$ADT_CI_BUILD_DIR/libs" -maxdepth 1 -name 'adtmanagement-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)
           test -n "$JAR"
           echo "Mod jar: $JAR"
           python3 - "$JAR" <<'PY'
@@ -71,8 +79,8 @@ jobs:
         with:
           name: test-report
           path: |
-            build/adtmanagement-build/test-results/test/TEST-*.xml
-            build/adtmanagement-build/reports/tests/test/
+            ${{ github.workspace }}/build/ci/test-results/test/TEST-*.xml
+            ${{ github.workspace }}/build/ci/reports/tests/test/
           if-no-files-found: warn
           retention-days: 14
 
@@ -81,7 +89,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: adtmanagement-mod
-          path: build/adtmanagement-build/libs/adtmanagement-*.jar
+          path: ${{ github.workspace }}/build/ci/libs/adtmanagement-*.jar
           if-no-files-found: error
           retention-days: 30
 
