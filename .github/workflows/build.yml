@@ -47,7 +47,7 @@ jobs:
       - name: Verify mod jar metadata
         run: |
           set -euo pipefail
-          JAR=$(find build/libs -maxdepth 1 -name 'adtmanagement-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)
+          JAR=$(find build/adtmanagement-build/libs -maxdepth 1 -name 'adtmanagement-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)
           test -n "$JAR"
           echo "Mod jar: $JAR"
           python3 - "$JAR" <<'PY'
@@ -71,8 +71,8 @@ jobs:
         with:
           name: test-report
           path: |
-            build/test-results/test/TEST-*.xml
-            build/reports/tests/test/
+            build/adtmanagement-build/test-results/test/TEST-*.xml
+            build/adtmanagement-build/reports/tests/test/
           if-no-files-found: warn
           retention-days: 14
 
@@ -81,7 +81,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: adtmanagement-mod
-          path: build/libs/adtmanagement-*.jar
+          path: build/adtmanagement-build/libs/adtmanagement-*.jar
           if-no-files-found: error
           retention-days: 30
 
