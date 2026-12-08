@@ -1,18 +1,19 @@
 plugins {
     id 'java-library'
     id 'maven-publish'
-    id 'net.neoforged.moddev' version '2.0.149'
+    id 'net.neoforged.moddev'
     id 'idea'
 }
 
-// Keep every generated artifact outside the source tree. The user builds with
-// the local Gradle 9.4.1 installation and wants all compiler output under temp.
+// Local builds can keep every generated artifact outside the source tree by
+// passing the adt* paths. Without them, use the standard build/ directory so
+// the project also builds on Linux CI and inside a regular Git clone.
 def adtBuildDir = providers.gradleProperty('adtBuildDir')
-        .getOrElse('D:/service/temp/adtmanagement-build')
+        .getOrElse(layout.buildDirectory.dir('adtmanagement-build').get().asFile.absolutePath)
 def adtTestResultsDir = providers.gradleProperty('adtTestResultsDir')
-        .getOrElse('D:/service/temp/adtmanagement-test-results')
+        .getOrElse(layout.buildDirectory.dir('test-results/test').get().asFile.absolutePath)
 def adtRunRoot = providers.gradleProperty('adtRunRoot')
-        .getOrElse('D:/service/temp/adtmanagement-run')
+        .getOrElse(layout.buildDirectory.dir('run').get().asFile.absolutePath)
 
 layout.buildDirectory = file(adtBuildDir)
 
@@ -119,7 +120,8 @@ dependencies {
     }
 
     def localJUnit = file('D:/service/temp/adtmanagement-junit/junit-platform-console-standalone-1.11.4.jar')
-    if (localJUnit.exists()) {
+    def useLocalJUnit = localJUnit.exists()
+    if (useLocalJUnit) {
         testImplementation files(localJUnit)
     } else {
         testImplementation platform('org.junit:junit-bom:5.11.4')

@@ -10,6 +10,7 @@ pluginManagement {
 
 plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+    id 'net.neoforged.moddev.repositories' version '2.0.149'
 }
 
 dependencyResolutionManagement {
@@ -24,24 +25,12 @@ dependencyResolutionManagement {
                 }
             }
         }
-        maven {
-            name = 'MojangLibraries'
-            url = uri('https://libraries.minecraft.net')
-            content {
-                includeGroup 'com.mojang'
-                includeGroup 'net.minecraft'
-            }
-        }
         maven { url = uri('https://maven.aliyun.com/repository/public') }
         maven { url = uri('https://maven.aliyun.com/repository/central') }
         maven { url = uri('https://mirrors.cloud.tencent.com/nexus/repository/maven-public/') }
         maven {
             name = 'MinecraftForge'
             url = uri('https://maven.minecraftforge.net')
-        }
-        maven {
-            name = 'NeoForged'
-            url = uri('https://maven.neoforged.net/releases')
         }
         maven {
             name = 'WispForest'
@@ -75,29 +64,11 @@ gradle.settingsEvaluated { settings ->
         repositories.maven { url = uri('https://maven.aliyun.com/repository/central') }
         return
     }
-    def hasUrl = { String url -> repositories.any { it.url.toString().startsWith(url) } }
-    if (!hasUrl('https://maven.neoforged.net')) {
-        repositories.maven {
-            name = 'NeoForgedReleases'
-            url = settings.uri('https://maven.neoforged.net/releases')
-        }
-    }
-    if (!hasUrl('https://libraries.minecraft.net')) {
-        repositories.maven {
-            name = 'MojangLibraries'
-            url = settings.uri('https://libraries.minecraft.net')
-        }
-    }
-    if (!hasUrl('https://maven.minecraftforge.net')) {
-        repositories.maven {
-            name = 'MinecraftForge'
-            url = settings.uri('https://maven.minecraftforge.net')
-        }
-    }
-    if (!hasUrl('https://maven.wispforest.io')) {
-        repositories.maven {
+    if (!repositories.any { it.name == 'WispForest' }) {
+        settings.dependencyResolutionManagement.repositories.maven {
             name = 'WispForest'
             url = settings.uri('https://maven.wispforest.io/releases')
         }
+        settings.dependencyResolutionManagement.repositories.mavenCentral()
     }
 }
