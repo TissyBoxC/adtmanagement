@@ -1,0 +1,111 @@
+name: Build
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Build with Gradle
+        run: ./gradlew --no-daemon --console=plain test build
+
+      - name: Verify mod jar metadata
+        run: |
+          set -euo pipefail
+          JAR=$(find build/libs -maxdepth 1 -name 'adtmanagement-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)
+          test -n "$JAR"
+          echo "Mod jar: $JAR"
+          python3 - "$JAR" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as jar:
+              names = set(jar.namelist())
+          required = {
+              'META-INF/neoforge.mods.toml',
+              'META-INF/MANIFEST.MF',
+              'data/adtmanagement/dimension_type/custom_hell.json',
+          }
+          missing = sorted(required - names)
+          if missing:
+              raise SystemExit('Missing from mod jar: ' + ', '.join(missing))
+          print(f'{len(names)} jar entries, required metadata present')
+          PY
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: |
+            build/test-results/test/TEST-*.xml
+            build/reports/tests/test/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload mod jar
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adtmanagement-mod
+          path: build/libs/adtmanagement-*.jar
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Attach jar to GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download mod jar
+        uses: actions/download-artifact@v4
+        with:
+          name: adtmanagement-mod
+          path: dist
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "ADT Management $GITHUB_REF_NAME"
+          gh release upload "$GITHUB_REF_NAME" dist/adtmanagement-*.jar --clobber

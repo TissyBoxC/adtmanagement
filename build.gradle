@@ -1,0 +1,173 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.149'
+    id 'idea'
+}
+
+// Keep every generated artifact outside the source tree. The user builds with
+// the local Gradle 9.4.1 installation and wants all compiler output under temp.
+def adtBuildDir = providers.gradleProperty('adtBuildDir')
+        .getOrElse('D:/service/temp/adtmanagement-build')
+def adtTestResultsDir = providers.gradleProperty('adtTestResultsDir')
+        .getOrElse('D:/service/temp/adtmanagement-test-results')
+def adtRunRoot = providers.gradleProperty('adtRunRoot')
+        .getOrElse('D:/service/temp/adtmanagement-run')
+
+layout.buildDirectory = file(adtBuildDir)
+
+tasks.named('wrapper', Wrapper).configure {
+    distributionType = Wrapper.DistributionType.BIN
+}
+
+version = mod_version
+group = mod_group_id
+
+sourceSets.main.resources {
+    srcDir('src/generated/resources')
+
+    exclude("src/generated/**/.cache")
+}
+
+// Development-only runtime proof harness. It is compiled by `compileProofJava`
+// but is not part of the main mod jar or any published artifact.
+sourceSets {
+    proof {
+        java.srcDir 'src/proof/java'
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += output + compileClasspath
+    }
+}
+
+repositories {
+    maven { url = uri('https://maven.aliyun.com/repository/public') }
+    maven { url = uri('https://maven.aliyun.com/repository/central') }
+    maven { url = uri('https://mirrors.cloud.tencent.com/nexus/repository/maven-public/') }
+    maven { url = uri('https://maven.minecraftforge.net') }
+    maven { url = uri('https://maven.neoforged.net/releases') }
+    maven { url = uri('https://maven.wispforest.io/releases') }
+    mavenCentral()
+}
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = project.neo_version
+
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+
+    runs {
+        // Keep run worlds, logs and configs outside the source tree.
+        configureEach {
+            gameDirectory = file("${adtRunRoot}/${name}")
+        }
+
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        gameTestServer {
+            type = "gameTestServer"
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        data {
+            data()
+            programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+        }
+
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+
+            logLevel = org.slf4j.event.Level.DEBUG
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+    testImplementation.extendsFrom implementation
+    testRuntimeOnly.extendsFrom runtimeOnly
+    testRuntimeClasspath.extendsFrom runtimeClasspath
+}
+
+dependencies {
+    // OWO is the production GUI toolkit. It is a client-side prerequisite and is
+    // intentionally not shaded into the ADT jar; see the README and mods.toml.
+    implementation('io.wispforest:owo-lib-neoforge:0.12.15.6-beta.1+1.21') {
+        transitive = false
+    }
+
+    def localJUnit = file('D:/service/temp/adtmanagement-junit/junit-platform-console-standalone-1.11.4.jar')
+    if (localJUnit.exists()) {
+        testImplementation files(localJUnit)
+    } else {
+        testImplementation platform('org.junit:junit-bom:5.11.4')
+        testImplementation 'org.junit.jupiter:junit-jupiter'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    }
+
+    // Unit tests exercise plain data/JSON code rather than the game, but some
+    // models use Minecraft/Mojang value types. Bridge just those libraries.
+    testImplementation 'com.google.code.gson:gson:2.10.1'
+    testImplementation 'org.slf4j:slf4j-api:2.0.9'
+    testImplementation 'com.google.guava:guava:32.1.2-jre'
+    testImplementation 'com.mojang:datafixerupper:8.0.16'
+    testImplementation 'com.mojang:brigadier:1.3.10'
+
+    // moddev injects the Minecraft/NeoForge classpath into the main source set
+    // rather than the "implementation" configuration, so mirror it for tests.
+    testImplementation files(sourceSets.main.compileClasspath)
+    testRuntimeOnly files(sourceSets.main.runtimeClasspath)
+}
+
+tasks.named('test', Test).configure {
+    useJUnitPlatform()
+    reports.junitXml.outputLocation = file(adtTestResultsDir)
+    reports.html.outputLocation = file("${adtTestResultsDir}/html")
+}
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+        }
+    }
+    repositories {
+        maven {
+            url "file://${project.projectDir}/repo"
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8' 
+    options.release = 21
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}

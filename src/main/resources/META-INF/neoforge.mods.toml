@@ -1,0 +1,39 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="adtmanagement"
+version="1.0.0"
+displayName="ADT Management"
+authors="Provias"
+description='''
+Universal registry discovery, dimension templates, population rules and an
+operator-facing management GUI for NeoForge adventures.
+'''
+
+[[accessTransformers]]
+file="META-INF/accesstransformer.cfg"
+
+[[dependencies.adtmanagement]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.268,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.adtmanagement]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"
+
+# OWO supplies the modern client-side component/layout toolkit. Dedicated
+# servers do not need it, but clients must install the matching OWO jar.
+[[dependencies.adtmanagement]]
+modId="owo"
+type="required"
+versionRange="[0.12.15,)"
+ordering="AFTER"
+side="CLIENT"

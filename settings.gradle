@@ -1,0 +1,103 @@
+pluginManagement {
+    repositories {
+        maven { url = uri('https://maven.aliyun.com/repository/gradle-plugin') }
+        maven { url = uri('https://maven.aliyun.com/repository/public') }
+        maven { url = uri('https://mirrors.cloud.tencent.com/nexus/repository/maven-public/') }
+        maven { url = uri('https://maven.neoforged.net/releases') }
+        gradlePluginPortal()
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+    repositories {
+        if (providers.gradleProperty('adtUseLocalMaven').map { it.toBoolean() }.getOrElse(false)) {
+            maven {
+                name = 'ProjectLocal'
+                url = uri(providers.gradleProperty('adtLocalMavenDir').getOrElse('local-maven'))
+                content {
+                    includeGroupByRegex '.*'
+                }
+            }
+        }
+        maven {
+            name = 'MojangLibraries'
+            url = uri('https://libraries.minecraft.net')
+            content {
+                includeGroup 'com.mojang'
+                includeGroup 'net.minecraft'
+            }
+        }
+        maven { url = uri('https://maven.aliyun.com/repository/public') }
+        maven { url = uri('https://maven.aliyun.com/repository/central') }
+        maven { url = uri('https://mirrors.cloud.tencent.com/nexus/repository/maven-public/') }
+        maven {
+            name = 'MinecraftForge'
+            url = uri('https://maven.minecraftforge.net')
+        }
+        maven {
+            name = 'NeoForged'
+            url = uri('https://maven.neoforged.net/releases')
+        }
+        maven {
+            name = 'WispForest'
+            url = uri('https://maven.wispforest.io/releases')
+        }
+        mavenCentral()
+    }
+}
+
+def adtUseLocalMaven = providers.gradleProperty('adtUseLocalMaven')
+        .map { it.toBoolean() }
+        .getOrElse(false)
+def adtLocalMavenDir = providers.gradleProperty('adtLocalMavenDir').getOrElse('local-maven')
+
+// Some local init scripts repopulate the repository list after this file runs.
+// In offline mode the local Maven cache must stay the only source. Otherwise
+// restore the global-repository plugins that publish to NeoForge/Mojang/Wisp.
+gradle.settingsEvaluated { settings ->
+    def repositories = settings.dependencyResolutionManagement.repositories
+    def googleRepositories = repositories.findAll { it.name.contains('Google') }
+    if (!googleRepositories.isEmpty()) {
+        repositories.removeAll(googleRepositories)
+    }
+    if (adtUseLocalMaven) {
+        repositories.clear()
+        repositories.maven {
+            name = 'ProjectLocal'
+            url = settings.uri(adtLocalMavenDir)
+        }
+        repositories.maven { url = uri('https://maven.aliyun.com/repository/public') }
+        repositories.maven { url = uri('https://maven.aliyun.com/repository/central') }
+        return
+    }
+    def hasUrl = { String url -> repositories.any { it.url.toString().startsWith(url) } }
+    if (!hasUrl('https://maven.neoforged.net')) {
+        repositories.maven {
+            name = 'NeoForgedReleases'
+            url = settings.uri('https://maven.neoforged.net/releases')
+        }
+    }
+    if (!hasUrl('https://libraries.minecraft.net')) {
+        repositories.maven {
+            name = 'MojangLibraries'
+            url = settings.uri('https://libraries.minecraft.net')
+        }
+    }
+    if (!hasUrl('https://maven.minecraftforge.net')) {
+        repositories.maven {
+            name = 'MinecraftForge'
+            url = settings.uri('https://maven.minecraftforge.net')
+        }
+    }
+    if (!hasUrl('https://maven.wispforest.io')) {
+        repositories.maven {
+            name = 'WispForest'
+            url = settings.uri('https://maven.wispforest.io/releases')
+        }
+    }
+}
